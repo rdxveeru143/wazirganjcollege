@@ -480,13 +480,12 @@ A_PROGRAMME_VII = (
     "Sem-VII (Session 2023-27) का Revised Exam Programme 19/12/2026 से 23/12/2026 तक है — 19/12 MJC-13, 21/12 MJC-14, 22/12 MJC-15, 23/12 MIC-9। Practical Exam 12/12/2026 से 17/12/2026 तक है। Details: https://t.me/Wazirganj_Collegeinfo/2200"
 )
 
-# Sem-V programme (Veeru's word, 21 Nov 2026: "Sem v ka new exam
-# programme aata hai"). Purana programme (10/12–15/12/2026, Memo
-# CEO/969/2026) QUOTE NAHI karna — naya programme aane wala hai. Ye
-# canned jawab isliye hai taaki fallback AI website se purana programme
-# utha kar na bata de.
+# Sem-V programme (channel post 2209 + website /exam).
+# REVISED 01 Dec 2026 (Memo CEO/1145/2026, dated 01/12/2026): theory moved
+# from 10/12-15/12 to 12/12-17/12/2026; practicals from 01/12-07/12 to
+# 04/12-10/12/2026. Old programme was Memo CEO/969/2026 (post 2123).
 A_PROGRAMME_V = (
-    "Sem-V (Session 2024-28) का new Exam Programme अभी नहीं आया है। जैसे ही आएगा, channel पर बता दिया जाएगा।"
+    "Sem-V (Session 2024-28) का Revised Exam Programme 12/12/2026 से 17/12/2026 तक है — 12/12 MJC-8, 14/12 MJC-9, 15/12 MIC-5, 16/12 MIC-6, 17/12 Internship। Practical Exam 04/12/2026 से 10/12/2026 तक है। Details: https://t.me/Wazirganj_Collegeinfo/2209"
 )
 
 A_ADMIT = (
@@ -689,9 +688,8 @@ def find_answer(text):
     Sem-III-only), a Sem-V / Sem-VII question returns A_FALLBACK so the
     webhook's Gemini fallback can try the live website notices instead of
     answering with the wrong session's fact. Programme is per-session:
-    Sem-III (link), Sem-VII (dates + link), Sem-V (new programme coming —
-    the old one must NOT be quoted, and it must NOT fall back to the AI,
-    which would quote the old programme from the live website).
+    Sem-III (link), Sem-VII (dates + link), Sem-V (dates + link —
+    revised programme, Memo CEO/1145/2026, 01/12/2026).
     """
     t = text.lower()
     session = _session_of(t)
@@ -740,8 +738,7 @@ def find_answer(text):
             return A_FALLBACK
         return A_ADMIT
     # 6. Programme: per session. Sem-VII -> dates + channel link;
-    # Sem-V -> new programme coming (canned, never the old dates, never
-    # the AI fallback — the live website still lists the old programme).
+    # Sem-V -> dates + channel link (revised programme, Memo CEO/1145/2026).
     # Sem-I -> fallback; no session named -> Sem-III (the only one with
     # a posted programme).
     if any(k in t for k in PROGRAMME_KW):
