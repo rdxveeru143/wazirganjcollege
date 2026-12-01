@@ -652,6 +652,30 @@ COLLEGE_KEYWORDS = [
 ]
 
 
+CHANGE_KW = ["aage", "आगे", "badha", "बढ़ा", "badal", "बदल", "postpone",
+             "shift", "change", "jagah", "जगह", "pehle", "पहले",
+             "nayi date", "नयी डेट", "naya", "नया"]
+# Revised Theory start dates (old -> new): Sem-V 10/12 -> 12/12/2026
+# (Memo CEO/1145/2026); Sem-VII 26/11 -> 19/12/2026 (Memo
+# CEO/1137/2026). Only these two pairs are unambiguous (practical
+# dates overlap), so anything else falls through to the AI fallback.
+_REVISED_STARTS = {(10, 12): "V", (26, 19): "VII"}
+
+
+def _revised_programme(t):
+    """Programme when a date-change question names the old and new
+    Theory start days but no session: e.g. '10 ki jagah 12 se' ->
+    Sem-V. Returns 'V', 'VII' or None. Needs BOTH the change
+    language AND one of the two known old->new day pairs."""
+    if not any(k in t for k in CHANGE_KW):
+        return None
+    nums = set(int(n) for n in re.findall(r"\d+", t))
+    for pair, sem in _REVISED_STARTS.items():
+        if set(pair) <= nums:
+            return sem
+    return None
+
+
 def _session_of(t):
     """Which session the question names: 7, 5, 3, 1, or None. Sem-VII is
     checked first because "sem vii" contains "sem v" as a substring, and
@@ -689,7 +713,10 @@ def find_answer(text):
     webhook's Gemini fallback can try the live website notices instead of
     answering with the wrong session's fact. Programme is per-session:
     Sem-III (link), Sem-VII (dates + link), Sem-V (dates + link —
-    revised programme, Memo CEO/1145/2026, 01/12/2026).
+    revised programme, Memo CEO/1145/2026, 01/12/2026); no session
+    named + a date change naming old/new Theory start days -> the
+    matching revised programme, else AI fallback (never a guessed
+    session).
     """
     t = text.lower()
     session = _session_of(t)
@@ -739,16 +766,28 @@ def find_answer(text):
         return A_ADMIT
     # 6. Programme: per session. Sem-VII -> dates + channel link;
     # Sem-V -> dates + channel link (revised programme, Memo CEO/1145/2026).
-    # Sem-I -> fallback; no session named -> Sem-III (the only one with
-    # a posted programme).
+    # Sem-I -> fallback. No session named: a date-change question
+    # naming the old/new Theory start days -> the matching revised
+    # programme (01/12/2026 fix: "10 ki jagah 12 se" used to get the
+    # Sem-III answer); anything else -> fallback (AI tries the live
+    # notices) instead of guessing Sem-III — the old default assumed
+    # Sem-III was the only posted programme, but Sem-V and Sem-VII
+    # both have posted revised programmes now.
     if any(k in t for k in PROGRAMME_KW):
         if session == 7:
             return A_PROGRAMME_VII
         if session == 5:
             return A_PROGRAMME_V
+        if session == 3:
+            return A_PROGRAMME
         if session == 1:
             return A_FALLBACK
-        return A_PROGRAMME
+        rev = _revised_programme(t)
+        if rev == "V":
+            return A_PROGRAMME_V
+        if rev == "VII":
+            return A_PROGRAMME_VII
+        return A_FALLBACK
     # 7. Fee: Rs. 800 for ALL sessions/semesters (Veeru's word, 21 Nov 2026).
     if any(k in t for k in FEE_KW):
         return A_FEE
