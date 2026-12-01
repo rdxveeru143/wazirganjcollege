@@ -494,10 +494,6 @@ A_ADMIT = (
 
 A_FEE = "Exam Form की fee Rs. 800 है (सभी sessions और semesters के लिए)।"
 
-A_OFFICE = (
-    "Exam Form के लिए college office प्रतिदिन सुबह 10:00 बजे से दोपहर 3:00 बजे तक खुला रहता है।"
-)
-
 A_PAYMENT = (
     "अगर payment नहीं कट रहा है, तो college ने अभी आपका Form Validate नहीं किया है। College के Validate करते ही payment कटने लगेगा। धैर्य रखें।"
 )
@@ -590,7 +586,6 @@ PAST_QA_QUESTIONS = [
     "admission ke liye documents kya chahiye",
     "admission ki last date kya hai",
     "sir ka number chahiye",
-    "college office kab khulta hai",
     "saari last dates batao",
 ]
 
@@ -607,10 +602,6 @@ PAYMENT_KW = ["payment", "पेमेंट", "भुगतान", "deduct", "
 # "payment nahi kat raha" answer.
 PAYMENT_NEG_KW = ["nahi", "नहीं", "nhi", "nahin", "fail", "failed",
                   "atka", "अटका", "ruka", "रुका"]
-OFFICE_KW = ["office", "कार्यालय", "college open", "कॉलेज खुला",
-             "office kab", "कार्यालय कब"]
-# NOTE: bare "college kab" is deliberately NOT an office keyword — it
-# usually means "college kab khulega / chhutti hai kya", not office timing.
 LASTDATE_KW = ["last date", "लास्ट डेट", "अंतिम तिथि", "deadline",
                "kab tak", "कब तक", "antim", "अंतिम", "aakhri", "आखिरी",
                "band kab", "बंद कब"]
@@ -645,7 +636,7 @@ COLLEGE_KEYWORDS = [
     "उपस्थिति", "university", "विश्वविद्यालय", "magadh", "मगध", "notice",
     "सूचना", "update", "अपडेट", "last date", "तिथि", "programme",
     "कार्यक्रम", "admit", "एडमिट", "pms", "scholarship", "छात्रवृत्ति",
-    "back", "बैक", "fee", "फीस", "payment", "भुगतान", "office",
+    "back", "बैक", "fee", "फीस", "payment", "भुगतान",
     "कार्यालय", "admission", "नामांकन", "document", "दस्तावेज", "roll",
     "रोल", "pending", "पेंडिंग", "pmw", "special", "विशेष",
     "chhutti", "छुट्टी", "chutti", "holiday", "band", "बंद",
@@ -823,9 +814,11 @@ def find_answer(text):
     # 13. PMW / Pending result.
     if any(k in t for k in ["pmw", "pending", "पेंडिंग"]):
         return A_PMW
-    # 14. Office timing (narrow: "college kab" alone is NOT office timing).
-    if any(k in t for k in OFFICE_KW):
-        return A_OFFICE
+    # 14. Office timing REMOVED (01/12/2026, Veeru's word: the office-hours
+    # notice was only valid till its date, now not needed). Office
+    # questions fall through to the AI/silent path — the bot never states
+    # office hours and never implies the exam form is filled at college
+    # (exam form is online only).
     # 15. Admission documents — must not hijack a question that merely
     # mentions admission while asking about the exam form / last dates.
     if _adm and not _examform and not _ld:
