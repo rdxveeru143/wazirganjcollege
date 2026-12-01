@@ -187,10 +187,10 @@ def facts_preserved(fact, text):
 
 
 def should_rephrase(answer):
-    """Never rephrase link-only answers or private-data refusals."""
+    """Never rephrase link-only answers."""
     if "http" in answer:
         return False
-    return answer is not A_ROLL
+    return True
 
 
 def gemini_text(system, prompt):
@@ -446,10 +446,6 @@ A_TEACHER_NUMBER = (
     "https://t.me/c/2003808705/20695"
 )
 
-A_ROLL = (
-    "क्षमा करें, roll number, password या कोई personal जानकारी chat पर share नहीं की जा सकती। इसके लिए college office से संपर्क करें।"
-)
-
 A_SEM7 = (
     "Session 2023-27 (Sem-VII) ka Exam Form portal khula hai — form online "
     "bharna hai, User ID aur Password se, fee ₹800। Koi nayi Last Date "
@@ -465,7 +461,7 @@ A_SEM5 = (
 )
 
 A_SEM3_FORM = (
-    "Session 2025-29 (Sem-III) के Exam Form का Portal आज, 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है। अब form नहीं भरा जा सकता। Admit Card University ने जारी कर दिया है।"
+    "Session 2025-29 (Sem-III) के Exam Form का Portal 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है। अब form नहीं भरा जा सकता।"
 )
 
 A_PROGRAMME = (
@@ -488,8 +484,10 @@ A_PROGRAMME_V = (
     "Sem-V (Session 2024-28) का Revised Exam Programme 12/12/2026 से 17/12/2026 तक है — 12/12 MJC-8, 14/12 MJC-9, 15/12 MIC-5, 16/12 MIC-6, 17/12 Internship। Practical Exam 04/12/2026 से 10/12/2026 तक है। Details: https://t.me/Wazirganj_Collegeinfo/2209"
 )
 
-A_ADMIT = (
-    "Sem-III (Session 2025-29) का Admit Card University ने जारी कर दिया है। College ने सूचना जारी की है — Admit Card 24/11/2026 को दोपहर 12:00 बजे के बाद से College कार्यालय से प्राप्त कर लें। Admit Card के लिए 75% attendance और Internal Exam में pass होना ज़रूरी है।"
+# Sem-V Internship exam (added 01/12/2026, Veeru's word "aur add bhi"):
+# 4 credit, 100 marks, 120 hours; exam 17/12/2026 (revised programme).
+A_INTERNSHIP = (
+    "Sem-V (Session 2024-28) का Internship Exam 17/12/2026 को है। Internship 4 credit, 100 marks, 120 hours का है। Details: https://wazirganjcollege.vercel.app/internship"
 )
 
 A_FEE = "Exam Form की fee Rs. 800 है (सभी sessions और semesters के लिए)।"
@@ -503,7 +501,7 @@ A_EXSTUDENT = (
 )
 
 A_PMS = (
-    "PMS Scholarship 2026-27 का portal 12/11/2026 से 30/11/2026 तक खुला है। BC-EBC: pmsonline.bihar.gov.in, SC-ST: scstpmsonline.bihar.gov.in। Defective application हो तो 15 दिन के अंदर सुधार करें (अधिकतम 3 बार)। Aadhaar Seeding ज़रूर check करें।"
+    "PMS Scholarship 2026-27 का portal 12/11/2026 से 30/11/2026 तक खुला था। Ab portal band ho gaya hai। BC-EBC: pmsonline.bihar.gov.in, SC-ST: scstpmsonline.bihar.gov.in। Defective application हो तो 15 दिन के अंदर सुधार करें (अधिकतम 3 बार)। Aadhaar Seeding ज़रूर check करें।"
 )
 
 A_ADMISSION_LASTDATE = (
@@ -526,12 +524,8 @@ A_SPECIAL = (
     "जिन students का exam छूट गया है, उनका Special Exam लिया जाता है। Special Exam की date के लिए college से संपर्क करें।"
 )
 
-A_PMW = (
-    "अगर आपका result PMW या PENDING है, तो एक application लिखकर पहले के semesters की marksheet और admit card लगाकर college में जमा करें। Details: https://wazirganjcollege.vercel.app/result"
-)
-
 A_DEADLINES = (
-    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 05/12/2026, Sem-VII (2023-27) — portal खुला है, कोई नयी Last Date घोषित नहीं है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026।"
+    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 05/12/2026, Sem-VII (2023-27) — portal खुला है, कोई नयी Last Date घोषित नहीं है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026 (portal band ho gaya hai)।"
 )
 # NOTE: A_DEADLINES me Sem-VII ki koi date NAHI hai (portal khula hai, nayi
 # date ghoshit nahi hai) — isliye sync-bot.py is constant ko skip karega
@@ -580,20 +574,22 @@ JOIN_TEXT = (
 PAST_QA_QUESTIONS = [
     "exam form ki last date kya hai",
     "sem 3 ka exam programme",
-    "admit card kab aayega",
     "exam form ki fee kitni hai",
     "pms scholarship ki last date kya hai",
     "admission ke liye documents kya chahiye",
     "admission ki last date kya hai",
     "sir ka number chahiye",
     "saari last dates batao",
+    "internship exam kab hai",
 ]
 
 # Intent keyword groups (21 Nov 2026 intent-first fix). find_answer checks
 # the INTENT of the question first (admit? fee? payment? programme?) and
 # only then applies the session — the old first-match RULES list let a
 # session word ("Sem-V") hijack any question into a last-date answer.
-ADMIT_KW = ["admit", "एडमिट"]
+# NOTE (01/12/2026): ADMIT_KW was REMOVED — Sem-III exam over (02/12/2026),
+# admit-card answer stale; bot stays silent on admit-card questions.
+# Re-add ADMIT_KW + A_ADMIT when Sem-V/VII admit cards are issued.
 FEE_KW = ["fee", "fees", "फीस", "शुल्क"]
 PAYMENT_KW = ["payment", "पेमेंट", "भुगतान", "deduct", "kat gaya",
               "कट गया", "kat nahi", "कट नहीं", "pay nahi", "payment nahi"]
@@ -626,20 +622,25 @@ SESSION_1 = ["2026-30", "2026 30", "26-30", "26 30", "sem-1", "sem 1",
 PROGRAMME_KW = ["programme", "program", "कार्यक्रम", "date sheet",
                 "datesheet", "time table", "टाइम टेबल", "परीक्षा तिथि",
                 "exam date"]
+INTERNSHIP_KW = ["internship", "इंटर्नशिप"]
 
 # Broad college-question keywords: if none of these match, the message is
 # not a college question at all — ignore it silently.
+# NOTE (01/12/2026): "admit"/"एडमिट" REMOVED (Sem-III exam over, admit-card
+# answer stale — bot stays silent on admit-card questions; re-add when
+# Sem-V/VII admit cards are issued). "pmw" REMOVED (Veeru: band kro).
 COLLEGE_KEYWORDS = [
     "exam", "परीक्षा", "form", "फॉर्म", "college", "कॉलेज", "session",
     "सत्र", "sem", "सेमेस्टर", "result", "रिजल्ट", "marksheet", "मार्कशीट",
     "practical", "प्रैक्टिकल", "internal", "इंटरनल", "attendance",
     "उपस्थिति", "university", "विश्वविद्यालय", "magadh", "मगध", "notice",
     "सूचना", "update", "अपडेट", "last date", "तिथि", "programme",
-    "कार्यक्रम", "admit", "एडमिट", "pms", "scholarship", "छात्रवृत्ति",
+    "कार्यक्रम", "pms", "scholarship", "छात्रवृत्ति",
     "back", "बैक", "fee", "फीस", "payment", "भुगतान",
     "कार्यालय", "admission", "नामांकन", "document", "दस्तावेज", "roll",
-    "रोल", "pending", "पेंडिंग", "pmw", "special", "विशेष",
+    "रोल", "pending", "पेंडिंग", "special", "विशेष",
     "chhutti", "छुट्टी", "chutti", "holiday", "band", "बंद",
+    "internship", "इंटर्नशिप",
 ]
 
 
@@ -711,10 +712,20 @@ def find_answer(text):
     """
     t = text.lower()
     session = _session_of(t)
-    # 1. Private data: refuse first, whatever else the message says.
-    if any(k in t for k in ["roll", "रोल", "password", "पासवर्ड", "user id",
-                            "userid", "user-id"]):
-        return A_ROLL
+    # 0. REMOVED TOPICS (01/12/2026, Veeru's word — "band kro"): admit card,
+    # roll number / password, PMW. The bot stays silent on these — return
+    # None so the AI fallback never sees them either (it might otherwise
+    # answer from an old notice). "pending" alone is NOT guarded (it also
+    # appears in payment questions, handled at step 8).
+    if any(k in t for k in ["admit", "एडमिट", "pmw", "roll", "रोल",
+                            "password", "पासवर्ड", "user id", "userid",
+                            "user-id"]):
+        return None
+    # 1. Private data (roll number / password) REMOVED (01/12/2026, Veeru's
+    # word: "band kro ise"). The bot no longer answers roll/password
+    # questions at all — it stays silent instead of refusing. It never
+    # had roll numbers/passwords, so nothing can leak; the AI fallback
+    # has no such facts to ground on either.
     # 2. Teacher/sir number: give ONLY the link to the group message
     # that lists the numbers (Veeru's word: "ye link hi de dena").
     # The numbers themselves are never stored in the bot.
@@ -748,13 +759,10 @@ def find_answer(text):
             # the live notices instead of listing other sessions' dates.
             return A_FALLBACK
         return A_DEADLINES
-    # 5. Admit Card: only Sem-III's status is known. Sem-I / Sem-V /
-    # Sem-VII -> fallback (AI tries the live notices) instead of the
-    # Sem-III answer.
-    if any(k in t for k in ADMIT_KW):
-        if session in (1, 5, 7):
-            return A_FALLBACK
-        return A_ADMIT
+    # 5. Admit Card REMOVED (01/12/2026, Veeru's word: Sem-III exam over
+    # 02/12/2026, admit card no longer relevant). Admit-card questions
+    # fall through to silent (no "admit" keyword anymore). Re-add when
+    # Sem-V/VII admit cards are issued — with that session's dates.
     # 6. Programme: per session. Sem-VII -> dates + channel link;
     # Sem-V -> dates + channel link (revised programme, Memo CEO/1145/2026).
     # Sem-I -> fallback. No session named: a date-change question
@@ -806,14 +814,20 @@ def find_answer(text):
             return A_BACK
         if any(k in t for k in BACK_KW):
             return A_FALLBACK
-    # 12. Special Exam.
+    # 12. Special Exam. Students misspell "chhoot" as "chhut", "chut",
+    # "chuut" (01/12/2026, Veeru's word) — all variants included.
+    # Bare "chut" alone is NOT a keyword (vulgar word); only the
+    # exam phrases ("exam chut", "chut gaya") match.
     if any(k in t for k in ["special exam", "विशेष परीक्षा", "exam chhoot",
-                            "exam chhut", "missed exam", "chhoot gaya",
-                            "छूट गया", "chhut gaya"]):
+                            "exam chhut", "exam chut", "exam chuut",
+                            "missed exam", "chhoot gaya", "chhut gaya",
+                            "chut gaya", "chuut gaya", "छूट गया"]):
         return A_SPECIAL
-    # 13. PMW / Pending result.
-    if any(k in t for k in ["pmw", "pending", "पेंडिंग"]):
-        return A_PMW
+    # 13. PMW / Pending result REMOVED (01/12/2026, Veeru's word:
+    # "band kro ise"). PMW questions fall through to silent.
+    # 13b. Internship (added 01/12/2026, Veeru's word "aur add bhi").
+    if any(k in t for k in INTERNSHIP_KW):
+        return A_INTERNSHIP
     # 14. Office timing REMOVED (01/12/2026, Veeru's word: the office-hours
     # notice was only valid till its date, now not needed). Office
     # questions fall through to the AI/silent path — the bot never states
