@@ -447,14 +447,16 @@ A_TEACHER_NUMBER = (
 )
 
 A_SEM7 = (
-    "Session 2023-27 (Sem-VII) ka Exam Form portal khula hai — form online "
-    "bharna hai, User ID aur Password se, fee ₹800। Koi nayi Last Date "
-    "ghoshit nahi hai।"
+    "Session 2023-27 (Sem-VII) के Exam Form का Link अभी Activate नहीं हुआ "
+    "है और अभी तक कोई Last Date भी जारी नहीं हुई है। जब Link Activate "
+    "होगा, तब Channel पर Notification डाल दिया जाएगा।"
 )
-# NOTE: A_SEM7 me koi date NAHI hai (jaan-bujhkar) — CEO/1119/2026 (21/11/2026)
-# ke anusar portal khula hai aur form online bharna hai, lekin koi nayi Last
-# Date ghoshit nahi hai. Isliye sync-bot.py is constant ko skip karega
-# (date-count mismatch -> UNVERIFIED) — nayi date aate hi daalni hai.
+# NOTE: A_SEM7 me koi date NAHI hai (jaan-bujhkar) — 02/12/2026 ko channel
+# post (Telegram 2210, Veeru's word) ke anusar Sem-VII ka form link abhi
+# activate NAHI hua hai, koi Last Date jaari nahi hui hai. Pehle CEO/1119
+# ke anusar "portal khula hai" likha tha — ab woh GALAT hai, isliye badla
+# gaya. Isliye sync-bot.py is constant ko skip karega (date-count
+# mismatch -> UNVERIFIED) — link activate hote hi date daalni hai.
 
 A_SEM5 = (
     "Session 2024-28 (Sem-V) के Exam Form की Last Date 05/12/2026 है।"
@@ -525,18 +527,20 @@ A_SPECIAL = (
 )
 
 A_DEADLINES = (
-    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 05/12/2026, Sem-VII (2023-27) — portal खुला है, कोई नयी Last Date घोषित नहीं है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026 (portal band ho gaya hai)।"
+    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 05/12/2026, Sem-VII (2023-27) — Link अभी Activate नहीं हुआ है, कोई Last Date जारी नहीं हुई है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026 (portal band ho gaya hai)।"
 )
-# NOTE: A_DEADLINES me Sem-VII ki koi date NAHI hai (portal khula hai, nayi
-# date ghoshit nahi hai) — isliye sync-bot.py is constant ko skip karega
-# (date-count mismatch -> UNVERIFIED). Nayi date aate hi daalni hai.
+# NOTE: A_DEADLINES me Sem-VII ki koi date NAHI hai (link activate nahi
+# hua hai, koi date jaari nahi hui — 02/12/2026 channel post) — isliye
+# sync-bot.py is constant ko skip karega (date-count mismatch ->
+# UNVERIFIED). Link activate hote hi date daalni hai.
 
 A_FORM_GENERIC = (
-    "Sem-V (Session 2024-28) के Exam Form की Last Date 05/12/2026 है, Sem-III (Session 2025-29) का Portal 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है (अब form नहीं भरा जा सकता), और Sem-VII (Session 2023-27) का portal खुला है (koi nayi Last Date ghoshit nahi hai)।"
+    "Sem-V (Session 2024-28) के Exam Form की Last Date 05/12/2026 है, Sem-III (Session 2025-29) का Portal 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है (अब form नहीं भरा जा सकता), और Sem-VII (Session 2023-27) का Link अभी Activate नहीं हुआ है (koi Last Date jaari nahi hui hai)।"
 )
-# NOTE: A_FORM_GENERIC me bhi Sem-VII ki koi date NAHI hai (portal khula hai,
-# nayi date ghoshit nahi hai) — sync-bot.py ise bhi skip karega jab tak
-# university ki nayi notice nahi aati; tab date wapas daalni hai.
+# NOTE: A_FORM_GENERIC me bhi Sem-VII ki koi date NAHI hai (link activate
+# nahi hua hai, koi date jaari nahi hui — 02/12/2026 channel post) —
+# sync-bot.py ise bhi skip karega jab tak university ki nayi notice nahi
+# aati; tab date wapas daalni hai.
 
 # NEW (21 Nov 2026, intent-first fix): "form kaise bharen" ka jawab — pehle
 # ye sawaal session ki last date me kho jata tha. Sirf itna hi kehte hain
