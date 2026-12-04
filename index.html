@@ -873,6 +873,52 @@
         .guide-notes { font-size: 11pt; gap: 5px; }
         .check-list li, .login-box, .rule-box { break-inside: avoid; }
       }
+      /* ---------- Exam-form print: ONE A4 page ----------
+         /exam-form page AdSense guides judne se 5 printed pages ka ho
+         gaya tha. Print me sirf zaroori reference chhapta hai — login
+         details, fee, checklist, steps, rules, useful links + neeche
+         WhatsApp QR brand. Lambi vyakhya wale sections screen par
+         bilkul waise hi rehte hain, sirf print me chhupte hain, taaki
+         poora page ek hi A4 sheet par fit ho. Sirf #view-examform
+         par lagu — /admission ya kisi aur route ko nahi chhoota. */
+      @media print {
+        #view-examform section[aria-labelledby="exf-about-h"],
+        #view-examform section[aria-labelledby="exf-portals-h"],
+        #view-examform section[aria-labelledby="exf-after-h"],
+        #view-examform section[aria-labelledby="exf-mistakes-h"],
+        #view-examform section[aria-labelledby="exf-check-h"],
+        #view-examform section[aria-labelledby="exf-prep-h"],
+        #view-examform section[aria-labelledby="adc-h"],
+        #view-examform section[aria-labelledby="adc-issue-h"],
+        #view-examform section[aria-labelledby="adc-rule-h"],
+        #view-examform section[aria-labelledby="adc-carry-h"],
+        #view-examform section[aria-labelledby="adc-missing-h"] { display: none !important; }
+        /* Compact print type/spacing (sirf exam-form) taaki bachi hui
+           zaroori sections ek hi A4 page par fit hon — font ab bhi
+           padhne layak (10–10.5pt), sirf khaali jagah kam ki gayi hai. */
+        #view-examform { font-size: 10pt; line-height: 1.28; }
+        #view-examform .portal-banner { padding: 6px 10px; }
+        #view-examform .portal-banner h2 { font-size: 13pt; }
+        #view-examform .portal-banner p { font-size: 10pt; }
+        #view-examform .portal-banner .portal-url { font-size: 9.5pt; }
+        #view-examform .guide-card { padding: 8px 10px; column-gap: 20px; row-gap: 4px; margin-top: 8px; }
+        #view-examform .guide-card > p.intro { font-size: 10pt; }
+        #view-examform .guide-sec h2 { font-size: 11.5pt; margin-bottom: 3px; }
+        #view-examform .guide-sec > p { font-size: 10pt; margin-bottom: 3px; margin-top: 5px !important; }
+        #view-examform .check-list { gap: 6px; }
+        #view-examform .check-list li { padding: 5px 7px; font-size: 10pt; line-height: 1.25; }
+        #view-examform .login-row { padding: 4px 0; font-size: 10pt; }
+        #view-examform .login-row .lx { font-size: 10pt; }
+        #view-examform .guide-notes { font-size: 10pt; gap: 4px; }
+        #view-examform .rule-box { font-size: 10pt; padding: 8px 10px; }
+        /* Guide pages par fixed print footer chhupta hai, isliye body ke
+           neeche wali 30px jagah exam-form print me bekaar hai — wapas lo. */
+        body:has(#view-examform:not(.hidden)) { padding-bottom: 0 !important; }
+        #view-examform .print-inline-brand { margin-top: 6px; gap: 6px; }
+        #view-examform .print-inline-brand img.pf-qr { width: 36px; height: 36px; }
+        #view-examform .print-inline-brand .pf-name { font-size: 10pt; }
+        #view-examform .print-inline-brand .pf-join b { font-size: 9pt; }
+      }
       /* ---------- Print boldness (sab views) ----------
          Print hone par text clearly readable rahe: headings aur
          important points (dates, last dates, labels) print me bold
