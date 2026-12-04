@@ -394,14 +394,16 @@ def handle_admin_command(msg):
 
 def send_menu(chat_id, reply_to=None):
     # Dates computed fresh from the A_* constants + holiday table.
-    # Plain reply only — pinning is possible (rights granted
-    # 04/12/2026) but not done unless Veeru asks.
-    return send_message(chat_id, menu_text(), reply_to=reply_to)
+    # Pinned menu (04/12/2026, Veeru's word): the /menu reply carries
+    # one inline button, "Join on WhatsApp" (MENU_KEYBOARD, defined in
+    # the extracted KB next to menu_text). No other reply gets a button.
+    return send_message(chat_id, menu_text(), reply_to=reply_to,
+                        markup=MENU_KEYBOARD)
 
 
 def handle_callback(cq):
     # No panels anymore — but messages already sent keep their buttons.
-    # Any tap on one retires that message to the Join text.
+    # Any tap on one retires that message to the menu text.
     sender = cq.get("from", {})
     if sender.get("is_bot"):
         return
@@ -906,34 +908,102 @@ def _holiday_answer(text, today=None):
             + HOLIDAY_DISCLAIMER)
 
 
+# --- Pinned /menu (04/12/2026, Veeru's word). ---
+# TOP = direct bullet lines of the current important notifications,
+# each with its Telegram channel post link. BOTTOM = IST date line.
+# No JOIN_TEXT here ("bas itna aur kuch nahi"). The WhatsApp button is
+# an inline keyboard on the message, not text in it. Veeru's explicit
+# word overrides the old "no inline panels" rule for the menu ONLY.
+CHANNEL_POST_URL = "https://t.me/wazirganj_collegeinfo/%d"
+WHATSAPP_CHANNEL_URL = (
+    "https://whatsapp.com/channel/0029VbAOPnRFsn0gSrR6By2Q")
+MENU_KEYBOARD = {"inline_keyboard": [[{"text": "Join on WhatsApp",
+                                       "url": WHATSAPP_CHANNEL_URL}]]}
+
+# Channel post message IDs for the menu bullets, verified 04/12/2026
+# against the public channel page (t.me/s/wazirganj_collegeinfo) and
+# the A_* constants, which cite the same posts:
+#   sem5_form: 2214 — Sem-V Exam Form last-date reminder, 04/12/2026
+#     (newest post on the channel page: image post, 04/12 10:03 IST,
+#     right after 2213 of 03/12; matches the reminder's posting time)
+#   programme_v: 2209 — Revised Exam Programme Sem-V, 01/12/2026
+#   programme_vii: 2200 — Revised Exam Programme Sem-VII, 25/11/2026
+# Christmas (25/12/2026) has NO channel post yet, so its bullet stays
+# link-less. NEVER guess an ID — a missing post means no link.
+MENU_POST_IDS = {
+    "sem5_form": 2214,
+    "programme_v": 2209,
+    "programme_vii": 2200,
+}
+
+
+def _menu_link(key):
+    """Channel post link line for a menu bullet, or '' when there is
+    no post for it yet (never an invented link)."""
+    msg_id = MENU_POST_IDS.get(key)
+    if msg_id is None:
+        return ""
+    return "\n" + CHANNEL_POST_URL % msg_id
+
+
+def _starts_in_suffix(start, end, today=None):
+    """Short countdown for an exam/holiday starting on `start`:
+    '(आज से शुरू)', '(कल से शुरू)', '(N दिन में शुरू)' — or
+    '(चल रहा है)' while it runs. Never negative."""
+    today = _today_ist(today)
+    if start <= today <= end:
+        return " (चल रहा है)"
+    diff = (start - today).days
+    if diff == 0:
+        return " (आज से शुरू)"
+    if diff == 1:
+        return " (कल से शुरू)"
+    if diff > 1:
+        return " (%d दिन में शुरू)" % diff
+    return ""
+
+
 def menu_text(today=None):
-    """Plain-text /menu message: Join block + today's important dates.
-    Dates are parsed out of the A_* constants and the MU holiday table,
-    so they cannot drift from the bot's answers. No keyboard. Pinning
-    is possible since 04/12/2026 ~19:39 IST (Veeru granted the bot
-    can_pin_messages) but is NOT done — /menu stays a plain reply
-    unless Veeru explicitly asks for the dates message to be pinned."""
+    """Pinned /menu message: notification bullets with channel links,
+    then the IST date line. Dates are parsed out of the A_* constants
+    so they cannot drift from the bot's answers. The Sem-V form bullet
+    reuses _countdown_suffix; exam bullets get a starts-in countdown.
+    JOIN_TEXT is NOT part of the menu anymore — the WhatsApp link lives
+    only in the inline button (MENU_KEYBOARD). NO holiday bullet
+    (Veeru 04/12/2026: holiday posts are not fixed — college issues no
+    notice and official work continues — so the menu never declares a
+    holiday; the bot answers holiday questions only when asked, from
+    the MU calendar). The daily edit cron regenerates this text fresh,
+    so the date line and countdowns stay current."""
     today = _today_ist(today)
     sem5_date = _first_date_in(A_SEM5)
     v_start, v_end = _range_in(A_PROGRAMME_V)
     vii_start, vii_end = _range_in(A_PROGRAMME_VII)
-    nxt, nxt_name = _next_holiday(today)
+    weekday = _HINDI_WEEKDAYS[today.weekday()]
+    form_target = _parse_ddmmyyyy(sem5_date)
+    form_suffix = _countdown_suffix(form_target, today)
+    if form_suffix is not None:
+        form_line = ("• Sem-V Exam Form Last Date: %s%s"
+                     % (sem5_date, form_suffix))
+    else:
+        form_line = ("• Sem-V Exam Form Last Date: %s — Last Date निकल गई है।"
+                     % sem5_date)
     lines = [
-        "",
-        "",
-        "📅 आज की important dates:",
-        "• Sem-V Exam Form Last Date: %s" % sem5_date,
-        "• Sem-V Theory Exam: %s–%s" % (v_start, v_end),
-        "• Sem-VII Theory Exam: %s–%s" % (vii_start, vii_end),
+        form_line + _menu_link("sem5_form"),
+        ("• Sem-V Theory Exam: %s–%s%s"
+         % (v_start, v_end,
+            _starts_in_suffix(_parse_ddmmyyyy(v_start),
+                              _parse_ddmmyyyy(v_end), today)))
+        + _menu_link("programme_v"),
+        ("• Sem-VII Theory Exam: %s–%s%s"
+         % (vii_start, vii_end,
+            _starts_in_suffix(_parse_ddmmyyyy(vii_start),
+                              _parse_ddmmyyyy(vii_end), today)))
+        + _menu_link("programme_vii"),
     ]
-    if nxt is not None:
-        start, end = _holiday_range(nxt)
-        if start == end:
-            when = _fmt_d(nxt)
-        else:
-            when = "%s–%s" % (_fmt_d(start), _fmt_d(end))
-        lines.append("• अगली छुट्टी: %s, %s" % (nxt_name, when))
-    return JOIN_TEXT + "\n".join(lines)
+    lines.append("")
+    lines.append("📅 %s, %s" % (weekday, _fmt_d(today)))
+    return "\n".join(lines)
 
 
 # --- Feature 1: unanswered-questions log (04/12/2026). ---
