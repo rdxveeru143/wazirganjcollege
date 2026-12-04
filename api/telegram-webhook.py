@@ -187,8 +187,12 @@ def facts_preserved(fact, text):
 
 
 def should_rephrase(answer):
-    """Never rephrase link-only answers."""
+    """Never rephrase link-only answers, and never rephrase holiday
+    answers (04/12/2026): the MU तिथि पत्र disclaimer must survive
+    verbatim in every holiday reply, and a rephrase could drop it."""
     if "http" in answer:
+        return False
+    if "तिथि पत्र 2026 पर आधारित है" in answer:
         return False
     return True
 
@@ -304,9 +308,10 @@ def is_admin(user_id):
         "creator", "administrator")
 
 
-# /stop pause (21 Nov 2026, Veeru's word). In-memory ONLY — the bot
-# cannot pin messages (can_pin_messages is False), so there is no
-# durable store for the pause; a Vercel cold start ends it early.
+# /stop pause (21 Nov 2026, Veeru's word). In-memory ONLY by design —
+# there is no durable store for the pause; a Vercel cold start ends
+# it early. (Pin rights were granted 04/12/2026, but the pause is
+# not stored via pin.)
 # Best-effort 5 minutes; the group stays active, so the warm instance
 # normally carries the full pause.
 PAUSED_UNTIL = 0.0
@@ -388,7 +393,10 @@ def handle_admin_command(msg):
 
 
 def send_menu(chat_id, reply_to=None):
-    return send_message(chat_id, JOIN_TEXT, reply_to=reply_to)
+    # Dates computed fresh from the A_* constants + holiday table.
+    # Plain reply only — pinning is possible (rights granted
+    # 04/12/2026) but not done unless Veeru asks.
+    return send_message(chat_id, menu_text(), reply_to=reply_to)
 
 
 def handle_callback(cq):
@@ -402,7 +410,7 @@ def handle_callback(cq):
     if chat.get("id") != GROUP_CHAT_ID:
         return
     answer_callback(cq["id"])
-    edit_message(chat["id"], msg.get("message_id"), JOIN_TEXT)
+    edit_message(chat["id"], msg.get("message_id"), menu_text())
 
 
 def handle_message(msg):
@@ -433,8 +441,14 @@ def handle_message(msg):
     if cmd in ("/menu", "/menu@wcu_assistantbot"):
         send_menu(chat["id"], reply_to=msg.get("message_id"))
         return
-    answer = final_answer(text, find_answer(text))
+    canned = find_answer(text)
+    answer = final_answer(text, canned)
     if answer is None:
+        # Feature 1: log college questions the bot could not answer
+        # (banned silent topics excluded). No reply. On Vercel the
+        # file is ephemeral, so log_unanswered also prints to the log.
+        if _should_log_unanswered(text, canned):
+            log_unanswered(text)
         return
     send_message(chat["id"], answer, reply_to=msg.get("message_id"))
     print("telegram-webhook: replied to msg %s: %r"
@@ -557,6 +571,446 @@ A_FALLBACK = (
     "इस विषय में अभी तक college से कोई सूचना नहीं आई है। जैसे ही सूचना आएगी, channel पर बता दिया जाएगा — कृपया wait करें।"
 )
 
+# NOTE (04/12/2026, sync-bot): A_RESULT me koi date NAHI hai (koi result /
+# merit list abhi jaari hi nahi hui) — isliye sync-bot.py is constant ko
+# skip karega; isme date daalni hi nahi hai jab tak university ki notice
+# na aaye.
+A_RESULT = (
+    "अभी तक कोई Result या Merit List जारी नहीं हुई है। जैसे ही जारी "
+    "होगी, Channel पर बता दिया जाएगा — कृपया Channel देखते रहें।"
+)
+
+# ---------------------------------------------------------------------------
+# 5-feature update (04/12/2026, Veeru: "All kr do", chhutti wala favourite).
+# Everything in this block lives between the build-webhook.py extraction
+# markers (A_TEACHER_NUMBER .. def send_menu), so the Vercel webhook
+# gets the same helpers. Imports are repeated here on purpose: the
+# webhook file has no datetime import of its own.
+# ---------------------------------------------------------------------------
+from datetime import date as _kb_date, datetime as _kb_datetime, timedelta as _kb_timedelta, timezone as _kb_timezone
+
+IST = _kb_timezone(_kb_timedelta(hours=5, minutes=30))
+_DDMMYYYY_RE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+_RANGE_RE = re.compile(r"(\d{2}/\d{2}/\d{4}) से (\d{2}/\d{2}/\d{4}) तक")
+_HINDI_WEEKDAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार",
+                    "शुक्रवार", "शनिवार", "रविवार"]
+
+
+def _today_ist(today=None):
+    """IST date for 'today'. `today` (a date) is only for offline tests."""
+    if today is not None:
+        return today
+    return _kb_datetime.now(IST).date()
+
+
+def _parse_ddmmyyyy(s):
+    d, m, y = (int(x) for x in s.split("/"))
+    return _kb_date(y, m, d)
+
+
+def _first_date_in(text):
+    m = _DDMMYYYY_RE.search(text)
+    return m.group(0) if m else None
+
+
+def _range_in(text):
+    """(start, end) DD/MM/YYYY strings of 'X se Y tak' in a programme text."""
+    m = _RANGE_RE.search(text)
+    return (m.group(1), m.group(2)) if m else (None, None)
+
+
+def _fmt_d(d):
+    return d.strftime("%d/%m/%Y")
+
+
+def _countdown_suffix(target, today=None):
+    """Days-remaining suffix for a last date, or None if the date passed.
+
+    Never a negative countdown: a passed date returns None and the
+    caller says the date has passed / portal is closed instead."""
+    diff = (target - _today_ist(today)).days
+    if diff > 1:
+        return " — आज से %d दिन बचे हैं।" % diff
+    if diff == 1:
+        return " — आज से 1 दिन बचा है।"
+    if diff == 0:
+        return " — आज आखिरी दिन है।"
+    return None
+
+
+def _with_countdown(base, target_str, today=None):
+    """Append the countdown to a single-date answer. A passed date gets
+    'Last Date निकल गई है' — never a negative number. An answer that
+    already says the portal is closed is returned unchanged."""
+    target = _parse_ddmmyyyy(target_str)
+    suffix = _countdown_suffix(target, today)
+    if suffix is not None:
+        return base.rstrip("।") + suffix
+    if "बंद हो गया" in base or "बंद हो गया है" in base:
+        return base
+    return base.rstrip("।") + "। Last Date निकल गई है — अब form नहीं भरा जा सकता।"
+
+
+def _sem5_countdown_line(today=None):
+    """One countdown line for the only still-open form date (Sem-V,
+    05/12/2026, parsed out of A_SEM5 so it cannot drift from it)."""
+    target = _parse_ddmmyyyy(_first_date_in(A_SEM5))
+    suffix = _countdown_suffix(target, today)
+    if suffix is not None:
+        return ("Sem-V के Exam Form की Last Date %s है%s"
+                % (_first_date_in(A_SEM5), suffix))
+    return "Sem-V के Exam Form की Last Date निकल गई है।"
+
+
+def _deadlines_with_countdown(today=None):
+    # A_DEADLINES keeps its exact dates; only the Sem-V countdown line
+    # is appended. PMS stays "band ho gaya hai" with no countdown.
+    return A_DEADLINES + "\n" + _sem5_countdown_line(today)
+
+
+def _form_generic_with_countdown(today=None):
+    return A_FORM_GENERIC + "\n" + _sem5_countdown_line(today)
+
+
+# --- Holiday table: Magadh University तिथि पत्र 2026 (mu-holidays-2026.md).
+# Source is the printed MU calendar, NOT the website — sync-bot.py does
+# NOT touch this table (it only syncs exam-form/programme/PMS dates).
+# Sunday is a weekly holiday (calendar note 2). ---
+HOLIDAY_DISCLAIMER = (
+    "यह जानकारी Magadh University के तिथि पत्र 2026 पर आधारित है, "
+    "college प्रशासन की ओर से छुट्टी की कोई notification जारी नहीं होती।"
+)
+
+
+def _holiday_table():
+    table = {}
+
+    def one(d, m, name):
+        table[_kb_date(2026, m, d)] = name
+
+    def rng(d1, d2, m, name):
+        for d in range(d1, d2 + 1):
+            table[_kb_date(2026, m, d)] = name
+
+    one(1, 1, "नव वर्ष")
+    one(14, 1, "मकर संक्रांति")
+    one(23, 1, "बसंत पंचमी")
+    one(24, 1, "कर्पूरी ठाकुर जयंती")
+    one(26, 1, "गणतंत्र दिवस")
+    one(1, 2, "संत रविदास जयंती")
+    one(4, 2, "शब-ए-बरात")
+    one(15, 2, "महाशिवरात्रि")
+    rng(2, 4, 3, "होलिका दहन / होली")
+    one(21, 3, "ईद-उल-फितर (ईद)")
+    one(22, 3, "बिहार दिवस")
+    one(26, 3, "सम्राट अशोक जयंती")
+    one(27, 3, "राम नवमी")
+    one(31, 3, "महावीर जयंती")
+    one(3, 4, "गुड फ्राइडे")
+    one(14, 4, "भीमराव अम्बेडकर जयंती")
+    one(23, 4, "वीर कुँवर जयंती")
+    one(25, 4, "जानकी नवमी")
+    one(1, 5, "मई दिवस / बुद्ध पूर्णिमा")
+    rng(28, 29, 5, "ईद-उल-जोहा (बकरीद)")
+    rng(26, 27, 6, "मुहर्रम")
+    one(29, 6, "कबीर जयंती")
+    one(4, 8, "चेहल्लुम")
+    one(15, 8, "स्वतंत्रता दिवस")
+    one(24, 8, "अंतिम श्रावणी सोमवार")
+    one(26, 8, "हजरत मोहम्मद साहब का जन्म दिवस")
+    one(28, 8, "रक्षाबंधन")
+    one(4, 9, "श्री कृष्ण जन्माष्टमी")
+    one(17, 9, "विश्वकर्मा पूजा")
+    one(25, 9, "अनन्त चतुर्दशी")
+    one(2, 10, "महात्मा गांधी जयंती / लाल बहादुर शास्त्री जयंती")
+    one(11, 10, "दुर्गापूजा कलश स्थापन / जय प्रकाश नारायण जयंती")
+    rng(17, 21, 10, "दुर्गा पूजा")
+    rng(8, 16, 11, "दीपावली / चित्रगुप्त पूजा / भाईदूज / छठ पूजा")
+    one(24, 11, "गुरु नानक जयंती / कार्तिक पूर्णिमा")
+    one(3, 12, "डॉ. राजेन्द्र प्रसाद जयंती")
+    one(25, 12, "क्रिसमस अवकाश")
+    rng(26, 31, 12, "शीतकालीन अवकाश")
+    return table
+
+
+HOLIDAYS_2026 = _holiday_table()
+
+_EN_MONTHS = {"january": 1, "february": 2, "march": 3, "april": 4,
+              "may": 5, "june": 6, "july": 7, "august": 8,
+              "september": 9, "october": 10, "november": 11,
+              "december": 12}
+_HI_MONTHS = {"जनवरी": 1, "फरवरी": 2, "मार्च": 3, "अप्रैल": 4,
+              "मई": 5, "जून": 6, "जुलाई": 7, "अगस्त": 8,
+              "सितम्बर": 9, "सितंबर": 9, "अक्टूबर": 10,
+              "नवम्बर": 11, "नवंबर": 11, "दिसम्बर": 12, "दिसंबर": 12}
+
+_NAMED_HOLIDAY_KW = {
+    "christmas": "क्रिसमस", "क्रिसमस": "क्रिसमस",
+    "diwali": "दीपावली", "दीवाली": "दीपावली", "दीपावली": "दीपावली",
+    "holi": "होली", "होली": "होली",
+    "chhath": "छठ", "छठ": "छठ",
+    "durga": "दुर्गा पूजा", "दुर्गा": "दुर्गा पूजा",
+    "eid": "ईद", "ईद": "ईद",
+    "gandhi": "गांधी", "गांधी": "गांधी",
+    "janmashtami": "जन्माष्टमी", "जन्माष्टमी": "जन्माष्टमी",
+    "raksha": "रक्षाबंधन", "रक्षा": "रक्षाबंधन",
+    "independence": "स्वतंत्रता", "स्वतंत्रता": "स्वतंत्रता",
+    "republic": "गणतंत्र", "गणतंत्र": "गणतंत्र",
+    "winter": "शीतकालीन", "शीतकालीन": "शीतकालीन",
+    "rajendra": "राजेन्द्र", "राजेन्द्र": "राजेन्द्र",
+    "ram navami": "राम नवमी", "राम नवमी": "राम नवमी",
+    "shivratri": "महाशिवरात्रि", "शिवरात्रि": "महाशिवरात्रि",
+}
+
+
+def _parse_date_mention(t):
+    """A date named in the question: '25 December', '26/12/2026',
+    '3 दिसम्बर'. Returns a date or None. Year defaults to 2026."""
+    m = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})(?:\s*/\s*(\d{4}))?", t)
+    if m:
+        year = int(m.group(3)) if m.group(3) else 2026
+        try:
+            return _kb_date(year, int(m.group(2)), int(m.group(1)))
+        except ValueError:
+            return None
+    m = re.search(r"(\d{1,2})\s+([a-z]+)", t)
+    if m and m.group(2) in _EN_MONTHS:
+        try:
+            return _kb_date(2026, _EN_MONTHS[m.group(2)], int(m.group(1)))
+        except ValueError:
+            return None
+    for name, month in _HI_MONTHS.items():
+        m = re.search(r"(\d{1,2})\s+" + name, t)
+        if m:
+            try:
+                return _kb_date(2026, month, int(m.group(1)))
+            except ValueError:
+                return None
+    return None
+
+
+def _named_holiday_in(t):
+    """Name fragment of a holiday named in the question, or None."""
+    for kw, frag in _NAMED_HOLIDAY_KW.items():
+        if kw in t:
+            return frag
+    return None
+
+
+def _holiday_on(d):
+    """(is_holiday, name): MU table hit, else Sunday = weekly holiday."""
+    name = HOLIDAYS_2026.get(d)
+    if name:
+        return True, name
+    if d.weekday() == 6:
+        return True, "रविवार (साप्ताहिक अवकाश)"
+    return False, None
+
+
+def _next_holiday(from_date):
+    """Next MU-table holiday on/after from_date (Sundays excluded —
+    the 'next holiday' students mean is a calendar holiday)."""
+    for d in sorted(HOLIDAYS_2026):
+        if d >= from_date:
+            return d, HOLIDAYS_2026[d]
+    return None, None
+
+
+def _holiday_range(d):
+    """(start, end) of the multi-day holiday containing d, else (d, d)."""
+    name = HOLIDAYS_2026.get(d)
+    if not name:
+        return d, d
+    start, end = d, d
+    while HOLIDAYS_2026.get(start - _kb_timedelta(days=1)) == name:
+        start -= _kb_timedelta(days=1)
+    while HOLIDAYS_2026.get(end + _kb_timedelta(days=1)) == name:
+        end += _kb_timedelta(days=1)
+    return start, end
+
+
+def _holiday_answer(text, today=None):
+    """Answer a holiday question. EVERY return carries the disclaimer.
+    (a) named date, (b) aaj/kal, (c) next holiday / named holiday."""
+    t = text.lower()
+    today = _today_ist(today)
+    mentioned = _parse_date_mention(t)
+    if mentioned is not None:
+        if mentioned.year != 2026:
+            return ("इस तारीख की छुट्टी के बारे में Magadh University के "
+                    "तिथि पत्र 2026 में कोई जानकारी नहीं है। "
+                    + HOLIDAY_DISCLAIMER)
+        is_hol, name = _holiday_on(mentioned)
+        wd = _HINDI_WEEKDAYS[mentioned.weekday()]
+        if is_hol:
+            return ("हाँ, %s (%s) को %s की छुट्टी है। "
+                    % (_fmt_d(mentioned), wd, name) + HOLIDAY_DISCLAIMER)
+        nxt, nxt_name = _next_holiday(mentioned + _kb_timedelta(days=1))
+        if nxt is not None:
+            return ("नहीं, %s (%s) को छुट्टी नहीं है। अगली छुट्टी: %s, %s। "
+                    % (_fmt_d(mentioned), wd, nxt_name, _fmt_d(nxt))
+                    + HOLIDAY_DISCLAIMER)
+        return ("नहीं, %s (%s) को छुट्टी नहीं है। "
+                % (_fmt_d(mentioned), wd) + HOLIDAY_DISCLAIMER)
+    if "kal" in t or "कल" in t:
+        target = today + _kb_timedelta(days=1)
+        is_hol, name = _holiday_on(target)
+        wd = _HINDI_WEEKDAYS[target.weekday()]
+        if is_hol:
+            return ("हाँ, कल %s (%s) को %s की छुट्टी है। "
+                    % (_fmt_d(target), wd, name) + HOLIDAY_DISCLAIMER)
+        nxt, nxt_name = _next_holiday(target + _kb_timedelta(days=1))
+        if nxt is not None:
+            return ("नहीं, कल %s (%s) को छुट्टी नहीं है। अगली छुट्टी: %s, %s। "
+                    % (_fmt_d(target), wd, nxt_name, _fmt_d(nxt))
+                    + HOLIDAY_DISCLAIMER)
+        return ("नहीं, कल %s (%s) को छुट्टी नहीं है। "
+                % (_fmt_d(target), wd) + HOLIDAY_DISCLAIMER)
+    if "aaj" in t or "आज" in t:
+        is_hol, name = _holiday_on(today)
+        wd = _HINDI_WEEKDAYS[today.weekday()]
+        if is_hol:
+            return ("हाँ, आज %s (%s) को %s की छुट्टी है। "
+                    % (_fmt_d(today), wd, name) + HOLIDAY_DISCLAIMER)
+        nxt, nxt_name = _next_holiday(today + _kb_timedelta(days=1))
+        if nxt is not None:
+            return ("नहीं, आज %s (%s) को छुट्टी नहीं है। अगली छुट्टी: %s, %s। "
+                    % (_fmt_d(today), wd, nxt_name, _fmt_d(nxt))
+                    + HOLIDAY_DISCLAIMER)
+        return ("नहीं, आज %s (%s) को छुट्टी नहीं है। "
+                % (_fmt_d(today), wd) + HOLIDAY_DISCLAIMER)
+    frag = _named_holiday_in(t)
+    if frag is not None:
+        for d in sorted(HOLIDAYS_2026):
+            if frag in HOLIDAYS_2026[d]:
+                start, end = _holiday_range(d)
+                if start == end:
+                    when = _fmt_d(d)
+                else:
+                    when = "%s से %s तक" % (_fmt_d(start), _fmt_d(end))
+                if d < today:
+                    return ("%s %s को थी। " % (HOLIDAYS_2026[d], when)
+                            + HOLIDAY_DISCLAIMER)
+                return ("%s %s है। " % (HOLIDAYS_2026[d], when)
+                        + HOLIDAY_DISCLAIMER)
+    nxt, nxt_name = _next_holiday(today)
+    if nxt is not None:
+        start, end = _holiday_range(nxt)
+        if start == end:
+            when = _fmt_d(nxt)
+        else:
+            when = "%s से %s तक" % (_fmt_d(start), _fmt_d(end))
+        return ("अगली छुट्टी: %s, %s है। " % (nxt_name, when)
+                + HOLIDAY_DISCLAIMER)
+    return ("इस साल की छुट्टियों की सूची में अब कोई छुट्टी बाकी नहीं है। "
+            + HOLIDAY_DISCLAIMER)
+
+
+def menu_text(today=None):
+    """Plain-text /menu message: Join block + today's important dates.
+    Dates are parsed out of the A_* constants and the MU holiday table,
+    so they cannot drift from the bot's answers. No keyboard. Pinning
+    is possible since 04/12/2026 ~19:39 IST (Veeru granted the bot
+    can_pin_messages) but is NOT done — /menu stays a plain reply
+    unless Veeru explicitly asks for the dates message to be pinned."""
+    today = _today_ist(today)
+    sem5_date = _first_date_in(A_SEM5)
+    v_start, v_end = _range_in(A_PROGRAMME_V)
+    vii_start, vii_end = _range_in(A_PROGRAMME_VII)
+    nxt, nxt_name = _next_holiday(today)
+    lines = [
+        "",
+        "",
+        "📅 आज की important dates:",
+        "• Sem-V Exam Form Last Date: %s" % sem5_date,
+        "• Sem-V Theory Exam: %s–%s" % (v_start, v_end),
+        "• Sem-VII Theory Exam: %s–%s" % (vii_start, vii_end),
+    ]
+    if nxt is not None:
+        start, end = _holiday_range(nxt)
+        if start == end:
+            when = _fmt_d(nxt)
+        else:
+            when = "%s–%s" % (_fmt_d(start), _fmt_d(end))
+        lines.append("• अगली छुट्टी: %s, %s" % (nxt_name, when))
+    return JOIN_TEXT + "\n".join(lines)
+
+
+# --- Feature 1: unanswered-questions log (04/12/2026). ---
+# Banned / removed topics the bot stays silent on — never logged as
+# "unanswered" (there is deliberately no answer for them).
+_BANNED_SILENT_KW = ["admit", "एडमिट", "pmw", "roll", "रोल",
+                     "password", "पासवर्ड", "user id", "userid",
+                     "user-id", "office", "कार्यालय"]
+
+
+def _is_banned_silent(t):
+    return any(k in t for k in _BANNED_SILENT_KW)
+
+
+def _is_college_question(t):
+    return any(k in t for k in COLLEGE_KEYWORDS)
+
+
+def _normalise_question(text):
+    return re.sub(r"\s+", " ", text.strip().lower())
+
+
+def log_unanswered(text, today=None):
+    """Append a college question the bot could not answer to
+    group-bot-unanswered.txt (IST date-time + question), de-duplicated
+    per day per normalised question. File write is best-effort (the
+    Vercel webhook's filesystem is ephemeral — there it also prints to
+    the log, which is the durable record). Returns True if logged."""
+    today = _today_ist(today)
+    norm = _normalise_question(text)
+    if not norm:
+        return False
+    try:
+        base = BASE_DIR
+    except NameError:
+        try:
+            base = os.path.dirname(os.path.abspath(__file__))
+        except NameError:
+            base = "/tmp"
+    path = os.path.join(base, "group-bot-unanswered.txt")
+    stamp = _kb_datetime.now(IST).strftime("%Y-%m-%d %H:%M")
+    try:
+        existing = ""
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                existing = f.read()
+        except FileNotFoundError:
+            pass
+        for line in existing.splitlines():
+            parts = line.split(" | ", 1)
+            if len(parts) == 2 and parts[0].startswith(str(today)):
+                if _normalise_question(parts[1]) == norm:
+                    return False
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("%s IST | %s\n" % (stamp, text.strip()))
+    except OSError:
+        pass
+    try:
+        print("group-bot unanswered: %s" % text.strip())
+    except Exception:
+        pass
+    return True
+
+
+def _should_log_unanswered(text, answer):
+    """Feature 1 trigger: a college question whose answer is A_FALLBACK,
+    or None while still being a college question — excluding banned
+    silent topics (admit/roll/password/PMW/office)."""
+    t = text.lower()
+    if _is_banned_silent(t):
+        return False
+    if answer is A_FALLBACK:
+        return True
+    if answer is None and _is_college_question(t):
+        return True
+    return False
+
 # ---------------------------------------------------------------------------
 # NO PANELS (21 Nov 2026, Veeru's word: "Panel htake sare" — nobody uses
 # the Menu button). There are no inline keyboards anymore: /menu sends a
@@ -585,6 +1039,14 @@ PAST_QA_QUESTIONS = [
     "sir ka number chahiye",
     "saari last dates batao",
     "internship exam kab hai",
+    "sem 5 form ki last date kya hai",
+    "result kab aayega",
+    "merit list kab aayegi",
+    "kal chhutti hai?",
+    "aaj chhutti hai?",
+    "25 December ko chhutti hai?",
+    "26 December se chhutti hai?",
+    "agli chhutti kab hai?",
 ]
 
 # Intent keyword groups (21 Nov 2026 intent-first fix). find_answer checks
@@ -627,6 +1089,16 @@ PROGRAMME_KW = ["programme", "program", "कार्यक्रम", "date she
                 "datesheet", "time table", "टाइम टेबल", "परीक्षा तिथि",
                 "exam date"]
 INTERNSHIP_KW = ["internship", "इंटर्नशिप"]
+RESULT_KW = ["result", "रिजल्ट", "merit", "मेरिट"]
+# Holiday intent (04/12/2026): "chhutti"/"holiday" words, or the
+# "college band" / "kal band" / "aaj band" phrases. Bare "band" alone
+# does NOT trigger it — "portal band ho gaya?" is a form question,
+# not a holiday question.
+HOLIDAY_KW = ["chhutti", "छुट्टी", "chutti", "holiday", "हॉलीडे",
+              "college band", "कॉलेज बंद", "kal band", "कल बंद",
+              "aaj band", "आज बंद", "kal chhutti", "कल छुट्टी",
+              "aaj chhutti", "आज छुट्टी", "agli chhutti", "अगली छुट्टी",
+              "chhutti kab", "छुट्टी कब"]
 
 # Broad college-question keywords: if none of these match, the message is
 # not a college question at all — ignore it silently.
@@ -687,18 +1159,20 @@ def _session_of(t):
     return None
 
 
-def _session_form_answer(session):
-    """Exam-form answer for one named session, or None."""
+def _session_form_answer(session, today=None):
+    """Exam-form answer for one named session, or None. Sem-V gets the
+    days-remaining countdown (Feature 2); Sem-III's portal is already
+    closed (its answer says so, no countdown); Sem-VII has no date."""
     if session == 7:
         return A_SEM7
     if session == 5:
-        return A_SEM5
+        return _with_countdown(A_SEM5, _first_date_in(A_SEM5), today)
     if session == 3:
         return A_SEM3_FORM
     return None
 
 
-def find_answer(text):
+def find_answer(text, today=None):
     """Return the answer for a message, or None if it is not a college question.
 
     INTENT FIRST (21 Nov 2026 fix): the question's intent is decided
@@ -712,7 +1186,8 @@ def find_answer(text):
     revised programme, Memo CEO/1145/2026, 01/12/2026); no session
     named + a date change naming old/new Theory start days -> the
     matching revised programme, else AI fallback (never a guessed
-    session).
+    session). `today` (a date) is only for offline tests; live calls use
+    the real IST date.
     """
     t = text.lower()
     session = _session_of(t)
@@ -725,6 +1200,21 @@ def find_answer(text):
                             "password", "पासवर्ड", "user id", "userid",
                             "user-id"]):
         return None
+    # 0b. Holiday (04/12/2026, Feature 5 — Veeru's favourite): MU
+    # तिथि पत्र 2026 se jawab, har jawab me disclaimer. Bare "band"
+    # alone does not trigger this — "portal band?" is a form question.
+    # A named date ("25 December ko chhutti?") or a named holiday
+    # ("Christmas kab hai?") with a chhutti/kab word triggers it too.
+    if any(k in t for k in HOLIDAY_KW):
+        return _holiday_answer(text, today)
+    if _parse_date_mention(t) is not None and any(
+            k in t for k in ["chhutti", "छुट्टी", "chutti", "holiday",
+                            "band", "बंद"]):
+        return _holiday_answer(text, today)
+    if _named_holiday_in(t) is not None and any(
+            k in t for k in ["kab", "कब", "chhutti", "छुट्टी",
+                            "holiday", "date", "तारीख"]):
+        return _holiday_answer(text, today)
     # 1. Private data (roll number / password) REMOVED (01/12/2026, Veeru's
     # word: "band kro ise"). The bot no longer answers roll/password
     # questions at all — it stays silent instead of refusing. It never
@@ -755,14 +1245,14 @@ def find_answer(text):
         if any(k in t for k in ["pms", "scholarship", "छात्रवृत्ति",
                                 "छात्रवृति", "scholar"]):
             return A_PMS
-        ans = _session_form_answer(session)
+        ans = _session_form_answer(session, today)
         if ans is not None:
             return ans
         if session == 1:
             # Sem-I (2026-30): no exam-form date announced yet — AI tries
             # the live notices instead of listing other sessions' dates.
             return A_FALLBACK
-        return A_DEADLINES
+        return _deadlines_with_countdown(today)
     # 5. Admit Card REMOVED (01/12/2026, Veeru's word: Sem-III exam over
     # 02/12/2026, admit card no longer relevant). Admit-card questions
     # fall through to silent (no "admit" keyword anymore). Re-add when
@@ -818,6 +1308,12 @@ def find_answer(text):
             return A_BACK
         if any(k in t for k in BACK_KW):
             return A_FALLBACK
+    # 11b. Result / Merit List (04/12/2026, Feature 4): AFTER the
+    # marksheet-Back check above, so "marksheet me Back likha hai"
+    # still gets A_BACK. No result or merit list has been announced —
+    # never invent a date, link or list.
+    if any(k in t for k in RESULT_KW):
+        return A_RESULT
     # 12. Special Exam. Students misspell "chhoot" as "chhut", "chut",
     # "chuut" (01/12/2026, Veeru's word) — all variants included.
     # Bare "chut" alone is NOT a keyword (vulgar word); only the
@@ -846,12 +1342,12 @@ def find_answer(text):
         return A_FORM_HOW
     # 17. Exam form, generic: named session -> its answer, else all sessions.
     if _examform:
-        ans = _session_form_answer(session)
+        ans = _session_form_answer(session, today)
         if ans is not None:
             return ans
         if session == 1:
             return A_FALLBACK
-        return A_FORM_GENERIC
+        return _form_generic_with_countdown(today)
     if any(k in t for k in COLLEGE_KEYWORDS):
         return A_FALLBACK
     return None
