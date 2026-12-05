@@ -475,7 +475,7 @@ A_SEM7 = (
 # mismatch -> UNVERIFIED) — link activate hote hi date daalni hai.
 
 A_SEM5 = (
-    "Session 2024-28 (Sem-V) के Exam Form की Last Date 05/12/2026 है।"
+    "Session 2024-28 (Sem-V) के Exam Form की Last Date 08/12/2026 है (विस्तारित, Memo CEO/1153/2026)।"
 )
 
 A_SEM3_FORM = (
@@ -543,7 +543,7 @@ A_SPECIAL = (
 )
 
 A_DEADLINES = (
-    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 05/12/2026, Sem-VII (2023-27) — Link अभी Activate नहीं हुआ है, कोई Last Date जारी नहीं हुई है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026 (portal band ho gaya hai)।"
+    "Exam Form की Last Dates: Sem-III (2025-29) — 23/11/2026 (Portal बंद हो गया है), Sem-V (2024-28) — 08/12/2026, Sem-VII (2023-27) — Link अभी Activate नहीं हुआ है, कोई Last Date जारी नहीं हुई है। Sem-I (2026-30) की कोई Last Date अभी घोषित नहीं है। PMS Scholarship — 30/11/2026 (portal band ho gaya hai)।"
 )
 # NOTE: A_DEADLINES me Sem-VII ki koi date NAHI hai (link activate nahi
 # hua hai, koi date jaari nahi hui — 02/12/2026 channel post) — isliye
@@ -551,7 +551,7 @@ A_DEADLINES = (
 # UNVERIFIED). Link activate hote hi date daalni hai.
 
 A_FORM_GENERIC = (
-    "Sem-V (Session 2024-28) के Exam Form की Last Date 05/12/2026 है, Sem-III (Session 2025-29) का Portal 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है (अब form नहीं भरा जा सकता), और Sem-VII (Session 2023-27) का Link अभी Activate नहीं हुआ है (koi Last Date jaari nahi hui hai)।"
+    "Sem-V (Session 2024-28) के Exam Form की Last Date 08/12/2026 है, Sem-III (Session 2025-29) का Portal 23/11/2026 को दोपहर 3:00 बजे बंद हो गया है (अब form नहीं भरा जा सकता), और Sem-VII (Session 2023-27) का Link अभी Activate नहीं हुआ है (koi Last Date jaari nahi hui hai)।"
 )
 # NOTE: A_FORM_GENERIC me bhi Sem-VII ki koi date NAHI hai (link activate
 # nahi hua hai, koi date jaari nahi hui — 02/12/2026 channel post) —
@@ -655,7 +655,7 @@ def _with_countdown(base, target_str, today=None):
 
 def _sem5_countdown_line(today=None):
     """One countdown line for the only still-open form date (Sem-V,
-    05/12/2026, parsed out of A_SEM5 so it cannot drift from it)."""
+    08/12/2026, parsed out of A_SEM5 so it cannot drift from it)."""
     target = _parse_ddmmyyyy(_first_date_in(A_SEM5))
     suffix = _countdown_suffix(target, today)
     if suffix is not None:
